@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Prize Wheel Beta</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      /* ── The Cierto Brand ── */
+      --ink:        #19151F;
+      --ink-soft:   #241E2C;
+      --bone:       #F3EEE3;
+      --bone-dim:   #E4DCC9;
+      --magenta:    #C42D6B;
+      --magenta-dim:#9c2456;
+      --sage:       #6E824F;
+      --gold:       #E3A73E;
+      --display:   "Big Shoulders Display", sans-serif;
+      --body:      "Space Grotesk", sans-serif;
+      --mono:      "IBM Plex Mono", monospace;
+      /* ── App tokens ── */
+      --bg:        var(--bone);
+      --surface:   #FDFAF5;
+      --card:      var(--bone-dim);
+      --border:    rgba(25,21,31,0.14);
+      --accent:    var(--magenta);
+      --accent-lt: #fce9f1;
+      --win:       var(--sage);
+      --win-lt:    #e8edd8;
+      --lose:      #b83232;
+      --lose-lt:   #fce8e8;
+      --text:      var(--ink);
+      --muted:     #7a6e65;
+    }
+    body { background:var(--bg); color:var(--text); font-family:var(--body); min-height:100vh; }
+
+    @keyframes spin   { to{transform:rotate(360deg)} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes pulse  { 0%,100%{transform:scale(1)} 50%{transform:scale(.94)} }
+    @keyframes shake  { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-7px)} 40%,80%{transform:translateX(7px)} }
+    @keyframes blink  { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    .hidden { display:none !important; }
+    .page   { min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg); }
+    .center { min-height:100vh;display:flex;align-items:center;justify-content:center; }
+    .spinner{ width:38px;height:38px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite; }
+
+    /* LOGIN */
+    #login-box {
+      background:var(--surface);border:1px solid var(--border);border-radius:20px;
+      padding:44px 40px;max-width:380px;width:100%;text-align:center;
+      animation:fadeUp .45s ease;box-shadow:0 4px 24px rgba(0,0,0,.08);
+    }
+    #login-box.shake { animation:shake .38s ease; }
+    .login-logo  { font-size:48px;margin-bottom:10px; }
+    .login-title { font-size:26px;font-weight:800;color:var(--text);margin-bottom:4px; }
+    .login-sub   { color:var(--muted);font-size:13px;margin-bottom:30px; }
+    .field-group { text-align:left;margin-bottom:14px; }
+    .field-label { display:block;color:var(--muted);font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;margin-bottom:5px; }
+    .field-input {
+      width:100%;background:var(--card);border:1.5px solid var(--border);color:var(--text);
+      border-radius:10px;padding:11px 14px;font-size:14px;font-family:inherit;outline:none;transition:border-color .15s;
+    }
+    .field-input:focus { border-color:var(--accent);background:#fff; }
+    .login-error {
+      color:var(--lose);font-size:13px;margin-bottom:12px;background:var(--lose-lt);
+      border:1px solid #fca5a5;border-radius:8px;padding:8px 12px;display:none;
+    }
+    .login-btn {
+      width:100%;background:var(--accent);border:none;color:#fff;border-radius:10px;
+      padding:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:4px;transition:opacity .15s;
+    }
+    .login-btn:hover { opacity:.88; }
+
+    /* WINNER PAGE */
+    #screen-winner { background:linear-gradient(135deg,#f0f9ff 0%,#dcfce7 100%); }
+
+    /* Step 1: Registration */
+    #winner-register-box {
+      background:var(--surface);border:2px solid var(--win);border-radius:24px;
+      padding:40px 36px;max-width:460px;width:100%;
+      box-shadow:0 8px 48px rgba(22,163,74,.18);animation:fadeUp .5s ease;
+    }
+    .reg-trophy    { font-size:56px;text-align:center;margin-bottom:8px; }
+    .reg-title     { font-size:30px;font-weight:900;color:var(--win);text-align:center;letter-spacing:2px;margin-bottom:6px; }
+    .reg-subtitle  { color:var(--muted);font-size:15px;text-align:center;margin-bottom:24px;line-height:1.5; }
+    .reg-notice {
+      background:var(--accent-lt);border:1.5px solid #c7d2f9;border-radius:12px;
+      padding:14px 16px;margin-bottom:24px;font-size:13px;color:#374151;line-height:1.6;
+    }
+    .reg-notice strong { color:var(--accent); }
+    .reg-field { margin-bottom:14px; }
+    .reg-label { display:block;color:var(--muted);font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;margin-bottom:5px; }
+    .reg-input {
+      width:100%;background:var(--card);border:1.5px solid var(--border);color:var(--text);
+      border-radius:10px;padding:12px 14px;font-size:15px;font-family:inherit;outline:none;transition:border-color .15s;
+    }
+    .reg-input:focus { border-color:var(--win);background:#fff; }
+    .reg-input.error { border-color:var(--lose);background:var(--lose-lt); }
+    .reg-error-msg { color:var(--lose);font-size:12px;margin-top:4px;display:none; }
+    .reg-submit-btn {
+      width:100%;background:var(--win);border:none;color:#fff;border-radius:12px;
+      padding:14px;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit;
+      margin-top:8px;transition:opacity .15s;letter-spacing:.5px;
+    }
+    .reg-submit-btn:hover { opacity:.87; }
+    .reg-submit-btn:disabled { opacity:.45;cursor:not-allowed; }
+
+    /* Step 2: Winner reveal (no bingo ball) */
+    #winner-reveal-box {
+      background:var(--surface);border:2px solid var(--win);border-radius:24px;
+      padding:48px 36px;max-width:440px;width:100%;text-align:center;
+      box-shadow:0 8px 48px rgba(22,163,74,.18);animation:fadeUp .5s ease;display:none;
+    }
+    .win-trophy { font-size:72px;animation:pulse 1.6s ease-in-out infinite;display:block;margin-bottom:4px; }
+    .win-badge  { font-size:44px;font-weight:900;color:var(--win);letter-spacing:3px;margin:10px 0 4px; }
+    .win-sub    { color:var(--muted);font-size:16px;margin-bottom:20px; }
+    .winner-name-display { font-size:18px;font-weight:700;color:var(--text);margin-bottom:20px;background:var(--card);border-radius:10px;padding:10px 16px; }
+    .win-note   { color:var(--muted);font-size:13px;background:var(--card);border-radius:10px;padding:12px 16px;line-height:1.6; }
+
+    /* THANKS PAGE */
+    #thanks-box {
+      background:var(--surface);border:1px solid var(--border);border-radius:20px;
+      padding:44px 36px;max-width:400px;width:100%;text-align:center;
+      animation:fadeUp .45s ease;box-shadow:0 4px 24px rgba(0,0,0,.07);
+    }
+    .thanks-icon  { font-size:56px;margin-bottom:12px; }
+    .thanks-title { font-size:34px;font-weight:800;margin-bottom:8px; }
+    .thanks-sub   { color:var(--muted);font-size:15px;line-height:1.65;margin-bottom:24px; }
+    .tip-box   { background:var(--accent-lt);border:1px solid #c7d2f9;border-radius:12px;padding:16px 18px;text-align:left;margin-bottom:20px; }
+    .tip-label { color:var(--accent);font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;margin-bottom:6px; }
+    .tip-text  { color:#374151;font-size:14px;line-height:1.6; }
+    .code-tag  { display:inline-block;color:var(--muted);font-size:12px;border:1px solid var(--border);border-radius:20px;padding:4px 16px; }
+
+    /* ADMIN */
+    #screen-admin { background:var(--bg);min-height:100vh; }
+    #admin-panel  { max-width:860px;margin:0 auto;padding:28px 20px 80px; }
+    .admin-header { display:flex;align-items:center;gap:14px;margin-bottom:28px;flex-wrap:wrap; }
+    .admin-logo   { font-size:36px;line-height:1; }
+    .admin-title  { font-size:22px;font-weight:800;color:var(--text); }
+    .admin-sub    { color:var(--muted);font-size:13px; }
+    .rand-btn {
+      margin-left:auto;background:var(--accent);color:#fff;border:none;border-radius:10px;
+      padding:10px 20px;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;transition:opacity .15s;
+    }
+    .rand-btn:hover { opacity:.85; }
+    .tab-bar { display:flex;gap:0;margin-bottom:26px;border-bottom:2px solid var(--border);flex-wrap:wrap; }
+    .tab-btn {
+      background:transparent;border:none;border-bottom:3px solid transparent;color:var(--muted);
+      padding:10px 16px;cursor:pointer;font-size:13px;font-family:inherit;font-weight:600;margin-bottom:-2px;transition:color .15s;
+    }
+    .tab-btn:hover  { color:var(--text); }
+    .tab-btn.active { color:var(--accent);border-bottom-color:var(--accent); }
+
+    .winner-banner {
+      background:var(--win-lt);border:1.5px solid #86efac;border-radius:12px;
+      padding:13px 18px;margin-bottom:22px;font-size:15px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    }
+    .win-name  { color:var(--win);font-weight:700; }
+    .win-pulse { display:inline-block;width:9px;height:9px;background:var(--win);border-radius:50%;animation:blink 1.4s ease-in-out infinite;flex-shrink:0; }
+
+    /* code grid — fixed 3 cols */
+    .code-grid {
+      display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;max-width:500px;
+    }
+    .code-card {
+      background:var(--surface);border:1.5px solid var(--border);border-radius:16px;
+      box-shadow:0 1px 4px rgba(0,0,0,.05);aspect-ratio:1/1;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;gap:8px;padding:12px;text-align:center;
+    }
+    .code-card.is-winner { border-color:var(--win);background:var(--win-lt);box-shadow:0 2px 12px rgba(22,163,74,.12); }
+    .code-num  { font-size:32px;font-weight:900;color:var(--text); }
+    .win-tag   { color:var(--win);font-size:11px;font-weight:700;letter-spacing:1px; }
+    .code-actions { display:flex;gap:6px;flex-wrap:wrap;justify-content:center; }
+    .copy-btn {
+      background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:6px;
+      padding:5px 10px;font-size:11px;cursor:pointer;font-family:inherit;font-weight:600;transition:all .15s;
+    }
+    .copy-btn:hover { border-color:var(--accent);color:var(--accent); }
+    .set-win-btn {
+      background:var(--accent);border:none;color:#fff;border-radius:6px;padding:5px 10px;
+      font-size:11px;cursor:pointer;font-family:inherit;font-weight:700;transition:opacity .15s;
+    }
+    .set-win-btn:hover { opacity:.82; }
+    .qr-tip { color:var(--muted);font-size:13px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 18px;line-height:1.6; }
+
+    /* logs */
+    .log-header { display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px; }
+    .log-header-left { display:flex;align-items:center;gap:12px;flex-wrap:wrap; }
+    .muted-text { color:var(--muted);font-size:13px; }
+    .clear-btn  {
+      background:#fff;border:1.5px solid #fca5a5;color:var(--lose);border-radius:6px;
+      padding:5px 12px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:600;transition:background .15s;
+    }
+    .clear-btn:hover { background:var(--lose-lt); }
+    .export-btn {
+      background:var(--accent-lt);border:1.5px solid var(--accent);color:var(--accent);
+      border-radius:6px;padding:5px 12px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:600;transition:all .15s;
+    }
+    .export-btn:hover { background:var(--accent);color:#fff; }
+    .empty-msg { color:var(--muted);text-align:center;padding:48px;font-size:14px; }
+    .log-list  { display:flex;flex-direction:column;gap:6px; }
+    .log-row   { display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;font-size:13px;flex-wrap:wrap; }
+    .log-row.win  { background:var(--win-lt);border:1px solid #86efac; }
+    .log-row.miss { background:var(--surface);border:1px solid var(--border); }
+    .log-time  { color:var(--muted);font-size:12px; }
+    .log-code  { font-weight:700; }
+    .log-badge { border-radius:4px;padding:2px 8px;font-size:11px;font-weight:700; }
+    .log-badge.win  { color:var(--win);background:#bbf7d0; }
+    .log-badge.miss { color:var(--muted);background:var(--card); }
+
+    /* winners roster */
+    .roster-table { width:100%;border-collapse:collapse;font-size:13px; }
+    .roster-table th {
+      background:var(--card);border:1px solid var(--border);padding:10px 14px;
+      text-align:left;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;
+    }
+    .roster-table td { border:1px solid var(--border);padding:11px 14px;vertical-align:middle;background:var(--surface); }
+    .roster-table tr:hover td { background:var(--card); }
+    .roster-name    { font-weight:700;color:var(--text); }
+    .roster-contact { color:var(--muted);font-size:12px;margin-top:2px; }
+    .roster-time    { color:var(--muted);font-size:12px; }
+    .roster-code    { color:var(--accent);font-weight:700; }
+    .roster-wrap    { overflow-x:auto; }
+
+    /* settings */
+    .settings-section { background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;margin-bottom:18px;box-shadow:0 1px 4px rgba(0,0,0,.04); }
+    .settings-title { font-size:15px;font-weight:700;margin-bottom:6px; }
+    .settings-desc  { color:var(--muted);font-size:13px;line-height:1.65;margin-bottom:16px; }
+    .redirect-row   { display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px; }
+    .redirect-input {
+      flex:1;min-width:220px;background:var(--card);border:1.5px solid var(--border);color:var(--text);
+      border-radius:8px;padding:9px 12px;font-size:13px;font-family:inherit;outline:none;transition:border-color .15s;
+    }
+    .redirect-input:focus { border-color:var(--accent);background:#fff; }
+    .save-btn {
+      background:var(--win);border:none;color:#fff;border-radius:8px;padding:9px 18px;
+      font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;transition:opacity .15s;
+    }
+    .save-btn:hover { opacity:.85; }
+    .redirect-status { font-size:12px;color:var(--muted);line-height:1.5;word-break:break-all; }
+    .status-active   { color:var(--win);font-weight:700; }
+    .hl { color:var(--accent);font-weight:700; }
+    .msg-grid { display:grid;grid-template-columns:1fr 1fr;gap:24px; }
+    @media(max-width:640px){ .msg-grid{grid-template-columns:1fr;} }
+    .msg-col  { display:flex;flex-direction:column;gap:12px; }
+    .msg-col-label { font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px; }
+    .msg-field { display:flex;flex-direction:column;gap:4px; }
+    .msg-field label { font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px; }
+    .msg-field input, .msg-field textarea {
+      background:var(--card);border:1.5px solid var(--border);color:var(--text);
+      border-radius:8px;padding:9px 12px;font-size:13px;font-family:inherit;outline:none;transition:border-color .15s;resize:vertical;
+    }
+    .msg-field input:focus, .msg-field textarea:focus { border-color:var(--accent);background:#fff; }
+    .msg-actions { display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap; }
+    .preview-btn {
+      background:var(--accent-lt);border:1.5px solid var(--accent);color:var(--accent);
+      border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .15s;
+    }
+    .preview-btn:hover { background:var(--accent);color:#fff; }
+
+    /* modal */
+    .modal-backdrop { position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px; }
+    .modal-backdrop.hidden { display:none !important; }
+    .modal-shell { background:var(--bg);border-radius:20px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3);animation:fadeUp .3s ease; }
+    .modal-header { display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:1;border-radius:20px 20px 0 0; }
+    .modal-title { font-size:14px;font-weight:700;color:var(--muted); }
+    .modal-close { background:var(--card);border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:5px 12px;font-size:13px;cursor:pointer;font-family:inherit;font-weight:600; }
+    .modal-close:hover { border-color:var(--lose);color:var(--lose); }
+    .modal-body { padding:24px 20px; }
+
+    /* preview winner (no bingo ball) */
+    .preview-winner-wrap { background:linear-gradient(135deg,#f0f9ff,#dcfce7);border-radius:16px;padding:32px 24px;text-align:center; }
+    .preview-winner-wrap .win-trophy { font-size:52px;display:block;margin-bottom:4px; }
+    .preview-winner-wrap .win-badge  { font-size:32px; }
+    .preview-winner-wrap .win-sub    { font-size:14px;margin-bottom:14px; }
+    .preview-reg-notice { background:var(--accent-lt);border:1.5px solid #c7d2f9;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:12px;color:#374151;line-height:1.6;text-align:left; }
+    .preview-win-note   { color:var(--muted);font-size:12px;background:var(--card);border-radius:10px;padding:10px 14px;line-height:1.6; }
+
+    /* preview thanks */
+    .preview-thanks-wrap { background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px 24px;text-align:center; }
+    .preview-thanks-wrap .thanks-icon  { font-size:44px;margin-bottom:10px; }
+    .preview-thanks-wrap .thanks-title { font-size:26px;font-weight:800;margin-bottom:6px; }
+    .preview-thanks-wrap .thanks-sub   { color:var(--muted);font-size:14px;line-height:1.65;margin-bottom:18px; }
+    .preview-thanks-wrap .tip-box      { background:var(--accent-lt);border:1px solid #c7d2f9;border-radius:10px;padding:12px 16px;text-align:left;margin-bottom:14px; }
+    .preview-thanks-wrap .tip-label    { color:var(--accent);font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px; }
+    .preview-thanks-wrap .tip-text     { color:#374151;font-size:13px;line-height:1.6; }
+
+    /* toggle */
+    .toggle-wrap  { display:flex;align-items:center;gap:10px;cursor:pointer;flex-shrink:0; }
+    .toggle-wrap input { display:none; }
+    .toggle-track { width:48px;height:26px;background:var(--border);border-radius:99px;position:relative;transition:background .2s;flex-shrink:0; }
+    .toggle-wrap input:checked ~ .toggle-track { background:var(--win); }
+    .toggle-thumb { position:absolute;top:3px;left:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:transform .2s;box-shadow:0 1px 4px rgba(0,0,0,.2); }
+    .toggle-wrap input:checked ~ .toggle-track .toggle-thumb { transform:translateX(22px); }
+    .toggle-label { font-size:13px;font-weight:700;color:var(--muted);min-width:24px; }
+    .toggle-wrap input:checked ~ .toggle-label { color:var(--win); }
+    /* ══════════════════════════════════════════
+       THE CIERTO BRAND OVERRIDES
+    ══════════════════════════════════════════ */
+
+    /* Display font — headings */
+    .login-title, .win-badge, .reg-title, .thanks-title,
+    .admin-title, .settings-title, .msg-col-label {
+      font-family:"Big Shoulders Display",sans-serif;
+      text-transform:uppercase;
+      letter-spacing:0.03em;
+      line-height:0.95;
+    }
+
+    /* Mono font — labels, buttons */
+    .field-label, .reg-label, .tab-btn, .tip-label,
+    .login-sub, .admin-sub, .muted-text, .qr-tip,
+    .log-time, .code-tag, .win-tag, .settings-desc,
+    .redirect-status, .reg-error-msg, .win-note,
+    .winner-name-display, .log-badge,
+    .login-btn, .rand-btn, .save-btn, .clear-btn,
+    .export-btn, .preview-btn, .reg-submit-btn,
+    .copy-btn, .set-win-btn, .modal-close {
+      font-family:"IBM Plex Mono",monospace;
+    }
+
+    /* Uppercase buttons */
+    .login-btn, .rand-btn, .save-btn, .reg-submit-btn,
+    .copy-btn, .set-win-btn, .export-btn, .preview-btn {
+      text-transform:uppercase;
+      letter-spacing:0.08em;
+    }
+
+    /* Flatten border-radius */
+    #login-box, #winner-register-box, #winner-reveal-box,
+    #thanks-box, .settings-section, .modal-shell,
+    .preview-winner-wrap, .preview-thanks-wrap,
+    .tip-box, .winner-banner, .winner-name-display,
+    .win-note, .log-row, .preview-reg-notice, .preview-win-note {
+      border-radius:4px !important;
+    }
+    .code-card { border-radius:4px !important; }
+    .login-btn, .rand-btn, .reg-submit-btn, .save-btn,
+    .clear-btn, .export-btn, .preview-btn, .copy-btn,
+    .set-win-btn, .modal-close, .toggle-track {
+      border-radius:2px !important;
+    }
+    .field-input, .redirect-input, .reg-input,
+    .msg-field input, .msg-field textarea {
+      border-radius:2px !important;
+    }
+
+    /* Winner banner — gold */
+    .winner-banner { background:rgba(227,167,62,0.1) !important; border-color:var(--gold) !important; }
+    .win-name  { color:var(--gold) !important; }
+    .win-pulse { background:var(--gold) !important; }
+
+    /* Active tab — gold */
+    .tab-btn.active { color:var(--ink) !important; border-bottom-color:var(--gold) !important; }
+
+    /* Primary buttons */
+    .login-btn      { background:var(--magenta) !important; }
+    .rand-btn       { background:var(--magenta) !important; }
+    .reg-submit-btn { background:var(--sage) !important; }
+    .save-btn       { background:var(--sage) !important; }
+    .set-win-btn    { background:var(--ink) !important; }
+    .export-btn     { background:transparent; border-color:var(--ink) !important; color:var(--ink) !important; }
+    .export-btn:hover { background:var(--ink) !important; color:var(--bone) !important; }
+    .preview-btn    { background:transparent; border-color:var(--magenta) !important; color:var(--magenta) !important; }
+    .preview-btn:hover { background:var(--magenta) !important; color:var(--bone) !important; }
+
+    /* Winner screen */
+    #screen-winner { background:linear-gradient(135deg,var(--bone) 0%,var(--bone-dim) 100%) !important; }
+    #winner-register-box { border-color:var(--sage) !important; box-shadow:0 8px 48px rgba(110,130,79,.15) !important; }
+    #winner-reveal-box   { border-color:var(--sage) !important; box-shadow:0 8px 48px rgba(110,130,79,.15) !important; }
+    .code-card.is-winner { box-shadow:0 2px 12px rgba(110,130,79,.14) !important; }
+    .win-badge  { color:var(--sage) !important; }
+    .reg-title  { color:var(--sage) !important; }
+    .win-trophy { color:var(--gold) !important; }
+
+    /* Reg notice — gold tint */
+    .reg-notice { background:rgba(227,167,62,0.1) !important; border-color:rgba(227,167,62,0.4) !important; }
+    .reg-notice strong { color:var(--ink) !important; }
+
+    /* Tip box — gold tint */
+    .tip-box   { background:rgba(227,167,62,0.08) !important; border-color:rgba(227,167,62,0.3) !important; }
+    .tip-label { color:var(--gold) !important; }
+    .tip-text  { color:var(--ink) !important; }
+
+    /* Logs */
+    .log-row.win  { background:var(--win-lt) !important; border-color:rgba(110,130,79,.4) !important; }
+    .log-badge.win { color:var(--sage) !important; background:rgba(110,130,79,.15) !important; }
+
+    /* Status */
+    .status-active { color:var(--sage) !important; }
+    .hl { color:var(--magenta) !important; }
+    #save-redirect-btn, #save-pixel-btn { background:var(--sage) !important; }
+    #screen-admin { background:var(--bone) !important; }
+    .modal-header { border-radius:4px 4px 0 0 !important; }
+  </style>
+</head>
+<body>
+
+<div id="screen-loading" class="center"><div class="spinner"></div></div>
+<div id="pixel-container" style="display:none;position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true"></div>
+
+<!-- Login -->
+<div id="screen-login" class="page hidden">
+  <div id="login-box">
+    <div class="login-logo">◈</div>
+    <div class="login-title">Admin Login</div>
+    <div class="login-sub">The Cierto · Prize Wheel</div>
+    <div class="field-group">
+      <label class="field-label" for="inp-user">Username</label>
+      <input class="field-input" id="inp-user" type="text" placeholder="Enter username" autocomplete="username" />
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="inp-pass">Password</label>
+      <input class="field-input" id="inp-pass" type="password" placeholder="Enter password" autocomplete="current-password" />
+    </div>
+    <div class="login-error" id="login-error">Invalid username or password.</div>
+    <button class="login-btn" id="login-btn">Sign In →</button>
+  </div>
+</div>
+
+<!-- Winner Screen -->
+<div id="screen-winner" class="page hidden">
+
+  <!-- Step 1: Registration -->
+  <div id="winner-register-box">
+    <div class="reg-trophy">🏆</div>
+    <div class="reg-title">YOU WON!</div>
+    <div class="reg-subtitle" id="reg-subtitle-text">You found the winning QR code!</div>
+    <div class="reg-notice">
+      <strong>📋 One more step!</strong> <span id="reg-notice-text">Enter your name and email or phone number to claim your prize. If you win something, you will be asked to repeat this information to our staff at the booth to verify your identity.</span>
+    </div>
+    <div class="reg-field">
+      <label class="reg-label" for="reg-name">Full Name *</label>
+      <input class="reg-input" id="reg-name" type="text" placeholder="Jane Smith" autocomplete="name" />
+      <div class="reg-error-msg" id="reg-name-err">Please enter your name.</div>
+    </div>
+    <div class="reg-field">
+      <label class="reg-label" for="reg-contact">Email or Phone Number *</label>
+      <input class="reg-input" id="reg-contact" type="text" placeholder="jane@email.com  or  555-123-4567" autocomplete="email" />
+      <div class="reg-error-msg" id="reg-contact-err">Please enter your email or phone number.</div>
+    </div>
+    <button class="reg-submit-btn" id="reg-submit-btn">Claim My Prize →</button>
+  </div>
+
+  <!-- Step 2: Winner reveal (message only, no bingo ball) -->
+  <div id="winner-reveal-box">
+    <span class="win-trophy">🏆</span>
+    <div class="win-badge">WINNER!</div>
+    <p class="win-sub" id="winner-sub-text"></p>
+    <div class="winner-name-display" id="winner-name-display"></div>
+    <div class="win-note" id="winner-note-text"></div>
+  </div>
+
+</div>
+
+<!-- Thanks -->
+<div id="screen-thanks" class="page hidden">
+  <div id="thanks-box">
+    <div class="thanks-icon" style="font-family:'IBM Plex Mono',monospace;font-size:44px;color:var(--gold);">◈</div>
+    <div class="thanks-title" id="thanks-title-text"></div>
+    <p class="thanks-sub" id="thanks-sub-text"></p>
+    <div class="tip-box" id="thanks-tip">
+      <div class="tip-label">💡 Tip</div>
+      <p class="tip-text" id="thanks-tip-text"></p>
+    </div>
+    <div class="code-tag" id="thanks-code-tag"></div>
+  </div>
+</div>
+
+<!-- Admin -->
+<div id="screen-admin" class="hidden">
+  <div id="admin-panel">
+    <div class="admin-header">
+      <div class="admin-logo" style="font-family:'IBM Plex Mono',monospace;font-size:22px;color:var(--gold);letter-spacing:0.1em;">◈ THE CIERTO</div>
+      <div>
+        <div class="admin-title">Prize Wheel</div>
+        <div class="admin-sub">Admin Control Panel · Beta</div>
+      </div>
+      <button class="rand-btn" id="rand-btn">🎲 Randomize Winner</button>
+    </div>
+
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="codes">📱 QR Codes</button>
+      <button class="tab-btn" data-tab="winners">🏆 Winners</button>
+      <button class="tab-btn" data-tab="logs">📋 Scan Log</button>
+      <button class="tab-btn" data-tab="settings">⚙️ Settings</button>
+    </div>
+
+    <!-- QR Codes -->
+    <div id="tab-codes">
+      <div class="winner-banner">
+        Current Winner: <span class="win-name" id="admin-winner-label">—</span>
+        <span class="win-pulse"></span>
+      </div>
+      <div class="code-grid" id="code-grid"></div>
+      <div class="qr-tip">💡 Copy each URL and paste into a free QR generator to print.</div>
+    </div>
+
+    <!-- Winners Roster -->
+    <div id="tab-winners" class="hidden">
+      <div class="log-header">
+        <div class="log-header-left">
+          <span class="muted-text" id="winners-count">0 winners registered</span>
+          <button class="export-btn" id="export-csv-btn">⬇ Export CSV</button>
+        </div>
+        <button class="clear-btn" id="clear-winners-btn">Clear All</button>
+      </div>
+      <div id="winners-container"><div class="empty-msg">No winners registered yet — get scanning!</div></div>
+    </div>
+
+    <!-- Scan Log -->
+    <div id="tab-logs" class="hidden">
+      <div class="log-header">
+        <span class="muted-text" id="log-count">0 scans recorded</span>
+        <button class="clear-btn" id="clear-logs-btn">Clear Logs</button>
+      </div>
+      <div id="log-list-container"><div class="empty-msg">No scans yet.</div></div>
+    </div>
+
+    <!-- Settings -->
+    <div id="tab-settings" class="hidden">
+
+      <div class="settings-section">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <div>
+            <div class="settings-title">📋 Winner Registration Form</div>
+            <p class="settings-desc" style="margin-bottom:0">When enabled, winners enter their name and contact info before seeing the winner message. Disable to show it immediately.</p>
+          </div>
+          <label class="toggle-wrap">
+            <input type="checkbox" id="reg-toggle" />
+            <span class="toggle-track"><span class="toggle-thumb"></span></span>
+            <span class="toggle-label" id="reg-toggle-label">On</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-title">🔗 Losing Code Redirect</div>
+        <p class="settings-desc">Redirect non-winning scans to a custom URL instead of the built-in page. Leave blank to use the default.</p>
+        <div class="redirect-row">
+          <input class="redirect-input" id="redirect-input" type="url" placeholder="https://your-website.com/thanks" />
+          <button class="save-btn" id="save-redirect-btn">Save</button>
+          <button class="clear-btn" id="clear-redirect-btn">Clear</button>
+        </div>
+        <div class="redirect-status" id="redirect-status"></div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-title">✏️ Page Messages</div>
+        <p class="settings-desc">Customize the text shown to participants. Click Preview to see how each page looks.</p>
+        <div class="msg-grid">
+          <div class="msg-col">
+            <div class="msg-col-label">🏆 Winner Page</div>
+            <div class="msg-field">
+              <label for="msg-win-sub">Subtitle (below "WINNER!")</label>
+              <input type="text" id="msg-win-sub" placeholder="You found the winning QR code!" />
+            </div>
+            <div class="msg-field">
+              <label for="msg-win-notice">Registration notice text</label>
+              <textarea id="msg-win-notice" rows="3" placeholder="Enter your name and email or phone number to claim your prize..."></textarea>
+            </div>
+            <div class="msg-field">
+              <label for="msg-win-button">Submit button text</label>
+              <input type="text" id="msg-win-button" placeholder="Claim My Prize →" />
+            </div>
+            <div class="msg-field">
+              <label for="msg-win-note">Footer note</label>
+              <textarea id="msg-win-note" rows="2" placeholder="🔀 The winning QR code has moved. Keep playing!"></textarea>
+            </div>
+            <div class="msg-actions">
+              <button class="save-btn" id="save-win-msg-btn">Save</button>
+              <button class="preview-btn" id="preview-win-btn">Preview →</button>
+            </div>
+          </div>
+          <div class="msg-col">
+            <div class="msg-col-label">◈ Losing Page <span style="color:var(--muted);font-weight:400;font-size:12px">(built-in only)</span></div>
+            <div class="msg-field">
+              <label for="msg-lose-title">Heading</label>
+              <input type="text" id="msg-lose-title" placeholder="Keep Trying!" />
+            </div>
+            <div class="msg-field">
+              <label for="msg-lose-sub">Main message</label>
+              <textarea id="msg-lose-sub" rows="2" placeholder="Not the winner this time — the winning QR code is out there. Keep scanning!"></textarea>
+            </div>
+            <div class="msg-field">
+              <label for="msg-lose-tip">Tip text</label>
+              <textarea id="msg-lose-tip" rows="2" placeholder="Once someone finds the winner, the winning code moves to a brand-new location!"></textarea>
+            </div>
+            <div class="msg-actions">
+              <button class="save-btn" id="save-lose-msg-btn">Save</button>
+              <button class="preview-btn" id="preview-lose-btn">Preview →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-title">📡 Tracking Pixel / Retargeting</div>
+        <p class="settings-desc">Paste your Meta Pixel, Google Tag, TikTok Pixel, or any custom HTML/script. Fires on both Winner and Losing pages. Use <code style="background:var(--card);padding:2px 6px;border-radius:4px;font-size:12px">{{EVENT}}</code> — replaced with <code style="background:var(--card);padding:2px 6px;border-radius:4px;font-size:12px">winner</code> or <code style="background:var(--card);padding:2px 6px;border-radius:4px;font-size:12px">miss</code> at runtime.</p>
+        <div class="msg-field" style="margin-bottom:12px;">
+          <label for="pixel-input">Pixel / Tag Code</label>
+          <textarea id="pixel-input" rows="5" style="font-family:monospace;font-size:12px;resize:vertical;width:100%;background:var(--card);border:1.5px solid var(--border);color:var(--text);border-radius:8px;padding:10px 12px;outline:none;" placeholder="&lt;!-- Meta / Google / TikTok pixel code here --&gt;"></textarea>
+        </div>
+        <div class="msg-actions">
+          <button class="save-btn" id="save-pixel-btn">Save Pixel Code</button>
+          <button class="clear-btn" id="clear-pixel-btn">Clear</button>
+        </div>
+        <div class="redirect-status" id="pixel-status" style="margin-top:10px;"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal-backdrop hidden" id="preview-modal">
+  <div class="modal-shell">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Preview</span>
+      <button class="modal-close" id="modal-close">✕ Close</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const TOTAL_CODES = 3;
+const CREDENTIALS = { 'admin test': '1234' };
+
+const SK_WINNER   = 'pw-winner-code';
+const SK_LOGS     = 'pw-scan-logs';
+const SK_WINNERS  = 'pw-winners-roster';
+const SK_REDIRECT = 'pw-lose-redirect';
+const SK_MSG_WIN  = 'pw-msg-winner';
+const SK_MSG_LOSE = 'pw-msg-loser';
+const SK_REG_ON   = 'pw-registration-on';
+const SK_PIXEL    = 'pw-pixel-code';
+
+const DEFAULT_WIN = {
+  sub:    'You found the winning QR code!',
+  notice: 'Enter your name and email or phone number to claim your prize. If you win something, you will be asked to repeat this information to our staff at the booth to verify your identity.',
+  button: 'Claim My Prize →',
+  note:   '🔀 The winning QR code has moved to a new location. Keep playing!'
+};
+const DEFAULT_LOSE = {
+  title: 'Keep Trying!',
+  sub:   'Not the winner this time — the winning QR code is out there. Keep scanning!',
+  tip:   'Once someone finds the winner, the winning code moves to a brand-new location!'
+};
+
+// ── Storage ──────────────────────────────────────────────────────
+function lsGet(k,fb=null){ try{const v=localStorage.getItem(k);return v!==null?v:fb;}catch{return fb;} }
+function lsSet(k,v){ try{localStorage.setItem(k,v);}catch{} }
+function lsGetJ(k,fb){ try{const v=localStorage.getItem(k);return v!==null?JSON.parse(v):fb;}catch{return fb;} }
+function lsSetJ(k,v){ try{localStorage.setItem(k,JSON.stringify(v));}catch{} }
+
+function getWinner()       { const v=parseInt(lsGet(SK_WINNER));return isNaN(v)?null:v; }
+function saveWinner(c)     { lsSet(SK_WINNER,String(c)); }
+function getLogs()         { return lsGetJ(SK_LOGS,[]); }
+function addLog(e)         { const l=getLogs();l.unshift(e);lsSetJ(SK_LOGS,l.slice(0,100)); }
+function getWinners()      { return lsGetJ(SK_WINNERS,[]); }
+function addWinnerRecord(r){ const w=getWinners();w.unshift(r);lsSetJ(SK_WINNERS,w); }
+function getRedirect()     { return lsGet(SK_REDIRECT,''); }
+function saveRedirect(u)   { lsSet(SK_REDIRECT,u); }
+function getWinMsg()       { return lsGetJ(SK_MSG_WIN,DEFAULT_WIN); }
+function getLoseMsg()      { return lsGetJ(SK_MSG_LOSE,DEFAULT_LOSE); }
+function getRegistrationOn(){ return lsGet(SK_REG_ON,'1') !== '0'; }
+function getPixelCode()    { return lsGet(SK_PIXEL,''); }
+
+// ── Pixel ────────────────────────────────────────────────────────
+function firePixel(eventName){
+  const code=getPixelCode().trim(); if(!code) return;
+  try{
+    const c=document.getElementById('pixel-container');
+    c.innerHTML=code.replace(/\{\{EVENT\}\}/g,eventName);
+    c.querySelectorAll('script').forEach(old=>{
+      const s=document.createElement('script');
+      [...old.attributes].forEach(a=>s.setAttribute(a.name,a.value));
+      s.textContent=old.textContent; old.parentNode.replaceChild(s,old);
+    });
+  }catch(e){ console.warn('Pixel error:',e); }
+}
+
+// ── Util ─────────────────────────────────────────────────────────
+function pickNewWinner(ex=null){
+  let n; do{n=Math.floor(Math.random()*TOTAL_CODES)+1;}while(n===ex&&TOTAL_CODES>1); return n;
+}
+function getUrlCode(){
+  const c=parseInt(new URLSearchParams(location.search).get('code'));
+  return(!isNaN(c)&&c>=1&&c<=TOTAL_CODES)?c:null;
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function or(v,d){ return(v&&v.trim())?v.trim():d; }
+
+// ── Screens ──────────────────────────────────────────────────────
+const SCREENS=['loading','login','winner','thanks','admin'];
+function show(name){ SCREENS.forEach(s=>document.getElementById('screen-'+s).classList.toggle('hidden',s!==name)); }
+
+// ── Login ────────────────────────────────────────────────────────
+function initLogin(){
+  const box=document.getElementById('login-box');
+  const user=document.getElementById('inp-user');
+  const pass=document.getElementById('inp-pass');
+  const err=document.getElementById('login-error');
+  function attempt(){
+    if(CREDENTIALS[user.value.trim().toLowerCase()]===pass.value){ initAdmin(); show('admin'); }
+    else{
+      err.style.display='block';
+      box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+      setTimeout(()=>box.classList.remove('shake'),400);
+    }
+  }
+  document.getElementById('login-btn').addEventListener('click',attempt);
+  [user,pass].forEach(el=>el.addEventListener('keydown',e=>{ if(e.key==='Enter') attempt(); }));
+  [user,pass].forEach(el=>el.addEventListener('input',()=>{ err.style.display='none'; }));
+}
+
+// ── Winner page ──────────────────────────────────────────────────
+let _pendingWinCode = null;
+
+function showWinner(code){
+  if(getWinner()!==code){ showThanks(code); return; }
+  _pendingWinCode = code;
+  saveWinner(pickNewWinner(code)); // rotate immediately
+
+  const msg=getWinMsg();
+  document.getElementById('reg-subtitle-text').textContent = or(msg.sub, DEFAULT_WIN.sub);
+
+  if(getRegistrationOn()){
+    document.getElementById('reg-notice-text').textContent  = or(msg.notice, DEFAULT_WIN.notice);
+    document.getElementById('reg-submit-btn').textContent   = or(msg.button, DEFAULT_WIN.button);
+    document.getElementById('winner-register-box').style.display='block';
+    document.getElementById('winner-reveal-box').style.display='none';
+    show('winner');
+
+    const btn=document.getElementById('reg-submit-btn');
+    const nb=btn.cloneNode(true); btn.parentNode.replaceChild(nb,btn);
+    nb.addEventListener('click',submitRegistration);
+    ['reg-name','reg-contact'].forEach(id=>{
+      const el=document.getElementById(id); el.value='';
+      const nel=el.cloneNode(true); el.parentNode.replaceChild(nel,el);
+      document.getElementById(id).addEventListener('keydown',e=>{ if(e.key==='Enter') submitRegistration(); });
+    });
+    document.getElementById('reg-name-err').style.display='none';
+    document.getElementById('reg-contact-err').style.display='none';
+    document.getElementById('reg-name').classList.remove('error');
+    document.getElementById('reg-contact').classList.remove('error');
+  } else {
+    addWinnerRecord({ ts:Date.now(), code, name:'', contact:'' });
+    addLog({ ts:Date.now(), code, result:'WIN' });
+    document.getElementById('winner-sub-text').textContent  = or(msg.sub,  DEFAULT_WIN.sub);
+    document.getElementById('winner-note-text').textContent = or(msg.note, DEFAULT_WIN.note);
+    document.getElementById('winner-name-display').textContent = '';
+    document.getElementById('winner-name-display').style.display='none';
+    document.getElementById('winner-register-box').style.display='none';
+    document.getElementById('winner-reveal-box').style.display='block';
+    show('winner');
+    firePixel('winner');
+  }
+}
+
+function submitRegistration(){
+  const nameEl    =document.getElementById('reg-name');
+  const contactEl =document.getElementById('reg-contact');
+  const nameErr   =document.getElementById('reg-name-err');
+  const contactErr=document.getElementById('reg-contact-err');
+  const submitBtn =document.getElementById('reg-submit-btn');
+  let valid=true;
+  if(!nameEl.value.trim()){ nameEl.classList.add('error'); nameErr.style.display='block'; valid=false; }
+  else { nameEl.classList.remove('error'); nameErr.style.display='none'; }
+  if(!contactEl.value.trim()){ contactEl.classList.add('error'); contactErr.style.display='block'; valid=false; }
+  else { contactEl.classList.remove('error'); contactErr.style.display='none'; }
+  if(!valid) return;
+
+  const name=nameEl.value.trim();
+  const contact=contactEl.value.trim();
+  addWinnerRecord({ ts:Date.now(), code:_pendingWinCode, name, contact });
+  addLog({ ts:Date.now(), code:_pendingWinCode, result:'WIN', name });
+  submitBtn.disabled=true;
+
+  const msg=getWinMsg();
+  document.getElementById('winner-sub-text').textContent  = or(msg.sub,  DEFAULT_WIN.sub);
+  document.getElementById('winner-note-text').textContent = or(msg.note, DEFAULT_WIN.note);
+  const nd=document.getElementById('winner-name-display');
+  nd.textContent='👋 Hi, '+name+'!';
+  nd.style.display='block';
+  document.getElementById('winner-register-box').style.display='none';
+  document.getElementById('winner-reveal-box').style.display='block';
+  firePixel('winner');
+}
+
+// ── Thanks page ──────────────────────────────────────────────────
+function showThanks(code){
+  addLog({ts:Date.now(),code,result:'MISS'});
+  firePixel('miss');
+  const rd=getRedirect();
+  document.getElementById('thanks-code-tag').textContent='Code #'+code;
+  if(rd){
+    document.getElementById('thanks-title-text').textContent='Keep Trying!';
+    document.getElementById('thanks-sub-text').textContent='Not the winner — redirecting you now...';
+    document.getElementById('thanks-tip').classList.add('hidden');
+    show('thanks'); setTimeout(()=>{ location.href=rd; },1800);
+  } else {
+    const msg=getLoseMsg();
+    document.getElementById('thanks-title-text').textContent = or(msg.title, DEFAULT_LOSE.title);
+    document.getElementById('thanks-sub-text').textContent   = or(msg.sub,   DEFAULT_LOSE.sub);
+    document.getElementById('thanks-tip-text').textContent   = or(msg.tip,   DEFAULT_LOSE.tip);
+    document.getElementById('thanks-tip').classList.remove('hidden');
+    show('thanks');
+  }
+}
+
+// ── Admin ────────────────────────────────────────────────────────
+let adminInterval=null;
+
+function initAdmin(){
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      ['codes','winners','logs','settings'].forEach(t=>{
+        document.getElementById('tab-'+t).classList.toggle('hidden',t!==btn.dataset.tab);
+      });
+    });
+  });
+
+  document.getElementById('rand-btn').addEventListener('click',()=>{ saveWinner(pickNewWinner(getWinner())); renderAdmin(); });
+  document.getElementById('clear-logs-btn').addEventListener('click',()=>{
+    if(!confirm('Clear all scan logs?')) return; lsSetJ(SK_LOGS,[]); renderAdmin();
+  });
+  document.getElementById('clear-winners-btn').addEventListener('click',()=>{
+    if(!confirm('Clear all winner records?')) return; lsSetJ(SK_WINNERS,[]); renderAdmin();
+  });
+  document.getElementById('export-csv-btn').addEventListener('click', exportCSV);
+
+  // Registration toggle
+  const regToggle=document.getElementById('reg-toggle');
+  const regLabel=document.getElementById('reg-toggle-label');
+  regToggle.checked=getRegistrationOn();
+  regLabel.textContent=regToggle.checked?'On':'Off';
+  regToggle.addEventListener('change',()=>{
+    lsSet(SK_REG_ON,regToggle.checked?'1':'0');
+    regLabel.textContent=regToggle.checked?'On':'Off';
+  });
+
+  // Redirect
+  const rdInput=document.getElementById('redirect-input');
+  rdInput.value=getRedirect(); renderRedirectStatus();
+  document.getElementById('save-redirect-btn').addEventListener('click',()=>{
+    saveRedirect(rdInput.value.trim());
+    const b=document.getElementById('save-redirect-btn');
+    b.textContent='✓ Saved!'; setTimeout(()=>{ b.textContent='Save'; },2000);
+    renderRedirectStatus();
+  });
+  document.getElementById('clear-redirect-btn').addEventListener('click',()=>{ rdInput.value=''; saveRedirect(''); renderRedirectStatus(); });
+
+  // Messages
+  const wm=getWinMsg();
+  document.getElementById('msg-win-sub').value    = wm.sub    !==DEFAULT_WIN.sub    ? wm.sub    : '';
+  document.getElementById('msg-win-notice').value = wm.notice !==DEFAULT_WIN.notice ? wm.notice : '';
+  document.getElementById('msg-win-button').value = wm.button !==DEFAULT_WIN.button ? wm.button : '';
+  document.getElementById('msg-win-note').value   = wm.note   !==DEFAULT_WIN.note   ? wm.note   : '';
+  const lm=getLoseMsg();
+  document.getElementById('msg-lose-title').value = lm.title!==DEFAULT_LOSE.title ? lm.title : '';
+  document.getElementById('msg-lose-sub').value   = lm.sub  !==DEFAULT_LOSE.sub   ? lm.sub   : '';
+  document.getElementById('msg-lose-tip').value   = lm.tip  !==DEFAULT_LOSE.tip   ? lm.tip   : '';
+
+  document.getElementById('save-win-msg-btn').addEventListener('click',()=>{
+    lsSetJ(SK_MSG_WIN,{
+      sub:    document.getElementById('msg-win-sub').value.trim()    || DEFAULT_WIN.sub,
+      notice: document.getElementById('msg-win-notice').value.trim() || DEFAULT_WIN.notice,
+      button: document.getElementById('msg-win-button').value.trim() || DEFAULT_WIN.button,
+      note:   document.getElementById('msg-win-note').value.trim()   || DEFAULT_WIN.note,
+    });
+    const b=document.getElementById('save-win-msg-btn'); b.textContent='✓ Saved!'; setTimeout(()=>{ b.textContent='Save'; },2000);
+  });
+  document.getElementById('save-lose-msg-btn').addEventListener('click',()=>{
+    lsSetJ(SK_MSG_LOSE,{
+      title: document.getElementById('msg-lose-title').value.trim() || DEFAULT_LOSE.title,
+      sub:   document.getElementById('msg-lose-sub').value.trim()   || DEFAULT_LOSE.sub,
+      tip:   document.getElementById('msg-lose-tip').value.trim()   || DEFAULT_LOSE.tip,
+    });
+    const b=document.getElementById('save-lose-msg-btn'); b.textContent='✓ Saved!'; setTimeout(()=>{ b.textContent='Save'; },2000);
+  });
+
+  // Pixel
+  const pixelInput=document.getElementById('pixel-input');
+  pixelInput.value=getPixelCode(); renderPixelStatus();
+  document.getElementById('save-pixel-btn').addEventListener('click',()=>{
+    lsSet(SK_PIXEL,pixelInput.value);
+    const b=document.getElementById('save-pixel-btn'); b.textContent='✓ Saved!'; setTimeout(()=>{ b.textContent='Save Pixel Code'; },2000);
+    renderPixelStatus();
+  });
+  document.getElementById('clear-pixel-btn').addEventListener('click',()=>{ pixelInput.value=''; lsSet(SK_PIXEL,''); renderPixelStatus(); });
+
+  // Previews
+  document.getElementById('preview-win-btn').addEventListener('click',()=>openPreview('winner'));
+  document.getElementById('preview-lose-btn').addEventListener('click',()=>openPreview('loser'));
+  document.getElementById('modal-close').addEventListener('click',closePreview);
+  document.getElementById('preview-modal').addEventListener('click',e=>{ if(e.target===e.currentTarget) closePreview(); });
+
+  renderAdmin();
+  if(adminInterval) clearInterval(adminInterval);
+  adminInterval=setInterval(renderAdmin,3000);
+}
+
+// ── CSV Export ───────────────────────────────────────────────────
+function exportCSV(){
+  const winners=getWinners();
+  if(!winners.length){ alert('No winners to export yet.'); return; }
+  const header='Time,Name,Contact,QR Code\n';
+  const rows=winners.map(w=>[
+    new Date(w.ts).toLocaleString(),
+    '"'+(w.name||'').replace(/"/g,'""')+'"',
+    '"'+(w.contact||'').replace(/"/g,'""')+'"',
+    'Code #'+w.code
+  ].join(',')).join('\n');
+  const blob=new Blob([header+rows],{type:'text/csv'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download='prizewheel-winners.csv'; a.click();
+}
+
+// ── Preview Modal ─────────────────────────────────────────────────
+function openPreview(type){
+  const body=document.getElementById('modal-body');
+  document.getElementById('modal-title').textContent=type==='winner'?'Preview — Winner Page':'Preview — Losing Page';
+  if(type==='winner'){
+    const msg={
+      sub:    document.getElementById('msg-win-sub').value.trim()    || DEFAULT_WIN.sub,
+      notice: document.getElementById('msg-win-notice').value.trim() || DEFAULT_WIN.notice,
+      button: document.getElementById('msg-win-button').value.trim() || DEFAULT_WIN.button,
+      note:   document.getElementById('msg-win-note').value.trim()   || DEFAULT_WIN.note,
+    };
+    body.innerHTML=`
+      <div class="preview-winner-wrap">
+        <span class="win-trophy">🏆</span>
+        <div class="win-badge">WINNER!</div>
+        <p class="win-sub">${esc(msg.sub)}</p>
+        <div class="preview-reg-notice"><strong>📋 One more step!</strong> ${esc(msg.notice)}</div>
+        <div style="background:var(--card);border:1.5px solid var(--border);border-radius:10px;padding:10px 14px;font-size:12px;color:var(--muted);margin-bottom:14px;">[Registration fields appear here]</div>
+        <div style="background:var(--win);color:#fff;border-radius:10px;padding:11px;font-size:14px;font-weight:700;margin-bottom:16px;">${esc(msg.button)}</div>
+        <div class="preview-win-note">${esc(msg.note)}</div>
+      </div>`;
+  } else {
+    const msg={
+      title: document.getElementById('msg-lose-title').value.trim() || DEFAULT_LOSE.title,
+      sub:   document.getElementById('msg-lose-sub').value.trim()   || DEFAULT_LOSE.sub,
+      tip:   document.getElementById('msg-lose-tip').value.trim()   || DEFAULT_LOSE.tip,
+    };
+    body.innerHTML=`
+      <div class="preview-thanks-wrap">
+        <div class="thanks-icon" style="font-family:'IBM Plex Mono',monospace;font-size:44px;color:var(--gold);">◈</div>
+        <div class="thanks-title">${esc(msg.title)}</div>
+        <p class="thanks-sub">${esc(msg.sub)}</p>
+        <div class="tip-box"><div class="tip-label">💡 Tip</div><p class="tip-text">${esc(msg.tip)}</p></div>
+        <div class="code-tag">Code #2</div>
+      </div>`;
+  }
+  document.getElementById('preview-modal').classList.remove('hidden');
+}
+function closePreview(){ document.getElementById('preview-modal').classList.add('hidden'); }
+
+// ── Clipboard ─────────────────────────────────────────────────────
+function copyToClipboard(text){
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(text).catch(()=>fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+}
+function fallbackCopy(text){
+  const ta=document.createElement('textarea');
+  ta.value=text;
+  ta.style.cssText='position:fixed;top:0;left:0;opacity:0;pointer-events:none;';
+  document.body.appendChild(ta);
+  ta.focus(); ta.select();
+  try{ document.execCommand('copy'); }catch(e){}
+  document.body.removeChild(ta);
+}
+
+// ── Render Admin ─────────────────────────────────────────────────
+function renderAdmin(){
+  if(!getWinner()) saveWinner(pickNewWinner());
+  const winner=getWinner();
+  const base=location.origin+location.pathname;
+  document.getElementById('admin-winner-label').textContent=winner?'Code #'+winner:'None set';
+
+  const grid=document.getElementById('code-grid');
+  grid.innerHTML='';
+  for(let i=1;i<=TOTAL_CODES;i++){
+    const isW=(i===winner);
+    const url=base+'?code='+i;
+    const card=document.createElement('div');
+    card.className='code-card'+(isW?' is-winner':'');
+    card.innerHTML='<div class="code-num">#'+i+'</div>'+
+      (isW?'<div class="win-tag">★ WINNER</div>':'')+
+      '<div class="code-actions"><button class="copy-btn" data-url="'+esc(url)+'">Copy URL</button>'+
+      (!isW?'<button class="set-win-btn" data-code="'+i+'">Set Winner</button>':'')+
+      '</div>';
+    grid.appendChild(card);
+  }
+  grid.querySelectorAll('.copy-btn').forEach(b=>{
+    b.addEventListener('click',()=>{
+      copyToClipboard(b.dataset.url);
+      b.textContent='Copied!'; setTimeout(()=>{ b.textContent='Copy URL'; },1500);
+    });
+  });
+  grid.querySelectorAll('.set-win-btn').forEach(b=>{
+    b.addEventListener('click',()=>{ saveWinner(parseInt(b.dataset.code)); renderAdmin(); });
+  });
+
+  // Winners roster
+  const winners=getWinners();
+  document.getElementById('winners-count').textContent=winners.length+' winner'+(winners.length!==1?'s':'')+' registered';
+  const wc=document.getElementById('winners-container');
+  if(!winners.length){ wc.innerHTML='<div class="empty-msg">No winners registered yet — get scanning!</div>'; }
+  else {
+    const wrap=document.createElement('div'); wrap.className='roster-wrap';
+    const table=document.createElement('table'); table.className='roster-table';
+    table.innerHTML='<thead><tr><th>#</th><th>Time</th><th>Name &amp; Contact</th><th>QR Code</th></tr></thead>';
+    const tbody=document.createElement('tbody');
+    winners.forEach((w,i)=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=
+        '<td style="color:var(--muted);font-size:12px;">'+(i+1)+'</td>'+
+        '<td class="roster-time">'+new Date(w.ts).toLocaleTimeString()+'<br><span style="font-size:11px">'+new Date(w.ts).toLocaleDateString()+'</span></td>'+
+        '<td><div class="roster-name">'+esc(w.name||'—')+'</div><div class="roster-contact">'+esc(w.contact||'')+'</div></td>'+
+        '<td style="color:var(--accent);font-weight:700;">Code #'+w.code+'</td>';
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody); wrap.appendChild(table);
+    wc.innerHTML=''; wc.appendChild(wrap);
+  }
+
+  // Logs
+  const logs=getLogs();
+  document.getElementById('log-count').textContent=logs.length+' scan'+(logs.length!==1?'s':'')+' (auto-refreshes every 3s)';
+  const lc=document.getElementById('log-list-container');
+  if(!logs.length){ lc.innerHTML='<div class="empty-msg">No scans yet.</div>'; }
+  else {
+    const list=document.createElement('div'); list.className='log-list';
+    logs.forEach(l=>{
+      const isW=l.result==='WIN';
+      const row=document.createElement('div'); row.className='log-row '+(isW?'win':'miss');
+      const nameSpan=l.name?'<span style="color:var(--text);font-weight:600">'+esc(l.name)+'</span>':'';
+      row.innerHTML='<span class="log-time">'+new Date(l.ts).toLocaleTimeString()+'</span>'+
+        '<span class="log-code">Code #'+l.code+'</span>'+
+        '<span class="log-badge '+(isW?'win':'miss')+'">'+(isW?'★ WIN':'MISS')+'</span>'+nameSpan;
+      list.appendChild(row);
+    });
+    lc.innerHTML=''; lc.appendChild(list);
+  }
+}
+
+function renderRedirectStatus(){
+  const url=getRedirect();
+  document.getElementById('redirect-status').innerHTML=url
+    ?'<span class="status-active">● Active</span> — losing scans redirect to <span class="hl">'+esc(url)+'</span>'
+    :'<span style="color:var(--muted)">● Inactive — using built-in page</span>';
+}
+function renderPixelStatus(){
+  const code=getPixelCode().trim();
+  const el=document.getElementById('pixel-status'); if(!el) return;
+  el.innerHTML=code
+    ?'<span class="status-active">● Pixel active</span> — fires on winner and losing pages'
+    :'<span style="color:var(--muted)">● No pixel set</span>';
+}
+
+// ── Boot ─────────────────────────────────────────────────────────
+function boot(){
+  const code=getUrlCode();
+  if(!code){ initLogin(); show('login'); return; }
+  if(!getWinner()) saveWinner(pickNewWinner());
+  const result=new URLSearchParams(location.search).get('result');
+  if(result==='thanks') showThanks(code);
+  else if(code===getWinner()) showWinner(code);
+  else showThanks(code);
+}
+
+boot();
+</script>
+</body>
+</html>
